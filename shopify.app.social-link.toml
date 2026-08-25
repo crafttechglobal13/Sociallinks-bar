@@ -1,7 +1,7 @@
 # Learn more about configuring your app at https://shopify.dev/docs/apps/tools/cli/configuration
 
 client_id = "9490dc0024fcdc9a18ddf517ba72391e"
-name = "Social Link"
+name = "Social Link Pro"
 application_url = "https://sociallinks-bar.vercel.app"
 embedded = true
 

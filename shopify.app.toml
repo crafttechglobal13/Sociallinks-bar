@@ -1,4 +1,4 @@
-name = "sociallinks-bar"
+name = "Social Link Pro"
 client_id = "your_api_key"
 application_url = "your_vercel_url"
 embedded = true
