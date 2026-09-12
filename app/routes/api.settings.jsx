@@ -25,7 +25,7 @@ export const loader = async ({ request }) => {
       bgColor: "#FFFFFF",
       iconColor: "#000000",
       iconSize: "24px",
-      currentPlan: "free",
+      currentPlan: "none",
       facebookUrl: "",
       instagramUrl: "",
       twitterUrl: "",
@@ -46,7 +46,7 @@ export const loader = async ({ request }) => {
   }
 
   // Enforce Free plan restrictions server-side
-  if (settings.currentPlan === "free") {
+  if (settings.currentPlan === "none" || settings.currentPlan === "first") {
     settings.youtubeEnabled = false;
     settings.tiktokEnabled = false;
     settings.pinterestEnabled = false;

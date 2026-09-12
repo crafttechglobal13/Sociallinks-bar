@@ -14,7 +14,7 @@ export const action = async ({ request }) => {
 
   await db.shopSettings.updateMany({
     where: { shop },
-    data: { currentPlan: "free" }
+    data: { currentPlan: "none" }
   });
 
   return new Response();

@@ -37,7 +37,8 @@ export default function DashboardPage() {
   const navigate = useNavigate();
 
   const planColors = {
-    free: "info",
+    none: "critical",
+    first: "info",
     basic: "success",
     pro: "attention"
   };
@@ -95,7 +96,7 @@ export default function DashboardPage() {
                       </Badge>
                     </InlineStack>
                     <Text as="p">
-                      {settings.currentPlan === "free" ? "You are currently on the Free plan. Upgrade to unlock more social platforms and premium templates." : "Thank you for supporting SocialLinks Bar! Enjoy your premium features."}
+                      {settings.currentPlan === "none" || settings.currentPlan === "first" ? "You are currently on the First plan. Upgrade to unlock more social platforms and premium templates." : "Thank you for supporting SocialLinks Bar! Enjoy your premium features."}
                     </Text>
                     <Button onClick={() => navigate("/app/billing")} icon={CreditCardIcon}>
                       Manage Subscription

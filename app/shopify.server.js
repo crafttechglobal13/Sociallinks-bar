@@ -9,7 +9,7 @@ import {
 import { PrismaSessionStorage } from "@shopify/shopify-app-session-storage-prisma";
 import prisma from "./db.server";
 
-export const PLAN_FREE = "Free Plan";
+export const PLAN_FIRST = "First Plan";
 export const PLAN_BASIC = "Basic Plan";
 export const PLAN_PRO = "Pro Plan";
 
@@ -45,26 +45,26 @@ const shopify = shopifyApp({
     },
   },
   billing: {
-    [PLAN_FREE]: {
-      lineItems: [{
-        amount: 0,
-        currencyCode: "USD",
-        interval: BillingInterval.Every30Days,
-      }],
+    [PLAN_FIRST]: {
+      amount: 29.00,
+      currencyCode: "USD",
+      interval: BillingInterval.OneTime,
     },
     [PLAN_BASIC]: {
       lineItems: [{
-        amount: 4.99,
+        amount: 59.00,
         currencyCode: "USD",
         interval: BillingInterval.Every30Days,
       }],
+      trialDays: 1,
     },
     [PLAN_PRO]: {
       lineItems: [{
-        amount: 9.99,
+        amount: 99.00,
         currencyCode: "USD",
         interval: BillingInterval.Every30Days,
       }],
+      trialDays: 1,
     },
   },
   future: {

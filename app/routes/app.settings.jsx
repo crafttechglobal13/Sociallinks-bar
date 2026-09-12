@@ -118,7 +118,7 @@ export default function SettingsPage() {
     submit(formState, { method: "post" });
   };
 
-  const isFree = formState.currentPlan === "free";
+  const isFirst = formState.currentPlan === "none" || formState.currentPlan === "first";
   const isBasic = formState.currentPlan === "basic";
   const isPro = formState.currentPlan === "pro";
 
@@ -162,14 +162,14 @@ export default function SettingsPage() {
             <Card>
               <BlockStack gap="400">
                 <Text variant="headingMd" as="h2">Social Links</Text>
-                {isFree && (
+                {isFirst && (
                   <Banner title="Upgrade to Basic" status="info">
                     Unlock all 8 social platforms by upgrading to the Basic plan.
                   </Banner>
                 )}
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
                 {PLATFORMS.map((platform, idx) => {
-                  const isLocked = isFree && idx >= 3;
+                  const isLocked = isFirst && idx >= 3;
                   if (isLocked) return null;
                   return (
                     <Box key={platform.id} paddingBlockEnd="200">
@@ -262,14 +262,14 @@ export default function SettingsPage() {
                   />
                   
                   <Text variant="headingSm" as="h3">Templates</Text>
-                  {(isFree) && (
+                  {(isFirst) && (
                     <Banner title="Upgrade to Basic" status="info">
                       Unlock Bold, Elegant, Dark, and Glass templates.
                     </Banner>
                   )}
                   <InlineStack gap="400" wrap={true}>
                     {["minimal", "bold", "elegant", "dark", "glass"].map((template) => {
-                      const locked = isFree && template !== "minimal";
+                      const locked = isFirst && template !== "minimal";
                       return (
                         <Box 
                           key={template}
@@ -348,7 +348,7 @@ export default function SettingsPage() {
                       ...(formState.position === "right" ? { right: "20px", top: "50%", transform: "translateY(-50%)", flexDirection: "column" } : {}),
                       ...(formState.position === "bottom" ? { bottom: "20px", left: "50%", transform: "translateX(-50%)", flexDirection: "row" } : {}),
                     }}>
-                      {PLATFORMS.filter(p => formState[`${p.id}Enabled`] && (!isFree || ["facebook", "instagram", "twitter"].includes(p.id))).map((p) => (
+                      {PLATFORMS.filter(p => formState[`${p.id}Enabled`] && (!isFirst || ["facebook", "instagram", "twitter"].includes(p.id))).map((p) => (
                         <a href="#" key={p.id} style={{ color: currentPreviewStyles.color, width: formState.iconSize, height: formState.iconSize }} dangerouslySetInnerHTML={{ __html: ICONS[p.id] }} />
                       ))}
                     </div>
