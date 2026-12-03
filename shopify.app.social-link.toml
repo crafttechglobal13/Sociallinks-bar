@@ -34,3 +34,6 @@ handle = "sociallinks-extension"
 url = "https://sociallinks-bar.vercel.app"
 subpath = "sociallinks-bar"
 prefix = "apps"
+
+[network_access]
+allowed_sources = []
