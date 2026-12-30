@@ -9,9 +9,9 @@ import {
 import { PrismaSessionStorage } from "@shopify/shopify-app-session-storage-prisma";
 import prisma from "./db.server";
 
-export const PLAN_FIRST = "First Plan";
-export const PLAN_BASIC = "Basic Plan";
-export const PLAN_PRO = "Pro Plan";
+export const PLAN_FIRST = "First";
+export const PLAN_BASIC = "Basic";
+export const PLAN_PRO = "Pro";
 
 const shopify = shopifyApp({
   apiKey: process.env.SHOPIFY_API_KEY,
