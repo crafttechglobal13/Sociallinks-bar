@@ -56,11 +56,11 @@ export const loader = async ({ request }) => {
 
     // Match the exact names configured in shopify.server.js when charges are
     // created. Trial subscriptions remain ACTIVE and are therefore included.
-    if (activeSubscriptions.some((subscription) => subscription.name === PLAN_PRO)) {
+    if (activeSubscriptions.some((subscription) => [PLAN_PRO, "Pro Plan"].includes(subscription.name))) {
       currentPlan = "pro";
-    } else if (activeSubscriptions.some((subscription) => subscription.name === PLAN_BASIC)) {
+    } else if (activeSubscriptions.some((subscription) => [PLAN_BASIC, "Basic Plan"].includes(subscription.name))) {
       currentPlan = "basic";
-    } else if (activeOneTimePurchases.some((purchase) => purchase.name === PLAN_FIRST)) {
+    } else if (activeOneTimePurchases.some((purchase) => [PLAN_FIRST, "First Plan"].includes(purchase.name))) {
       currentPlan = "first";
     }
 
