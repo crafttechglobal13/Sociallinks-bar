@@ -6,35 +6,77 @@ import prisma from "../db.server";
 import { Page, Layout, Card, BlockStack, Text, Button, InlineGrid, Badge, Box } from "@shopify/polaris";
 
 export const loader = async ({ request }) => {
-  const { session, billing } = await authenticate.admin(request);
-  
-  let activePlan = "none";
-  try {
-    const billingCheck = await billing.check({
-      plans: [PLAN_FIRST, PLAN_BASIC, PLAN_PRO],
-      isTest: false,
-    });
+  const { session, admin } = await authenticate.admin(request);
 
-    if (billingCheck.hasActivePayment) {
-      if (billingCheck.appSubscriptions.some(sub => sub.name === PLAN_PRO)) {
-        activePlan = "pro";
-      } else if (billingCheck.appSubscriptions.some(sub => sub.name === PLAN_BASIC)) {
-        activePlan = "basic";
-      } else if (billingCheck.oneTimePurchases.some(p => p.name === PLAN_FIRST)) {
-        activePlan = "first";
+  let currentPlan = "none";
+  let billingError = false;
+
+  try {
+    // Shopify is the source of truth. Do not use the database to determine the
+    // plan displayed on this page.
+    const response = await admin.graphql(`#graphql
+      query CurrentAppInstallationBilling {
+        currentAppInstallation {
+          activeSubscriptions {
+            id
+            name
+            status
+            trialDays
+            currentPeriodEnd
+          }
+          oneTimePurchases(first: 50) {
+            edges {
+              node {
+                id
+                name
+                status
+                createdAt
+              }
+            }
+          }
+        }
       }
+    `);
+
+    const payload = await response.json();
+    if (payload.errors?.length) {
+      throw new Error(payload.errors.map((error) => error.message).join("; "));
     }
+
+    const installation = payload.data?.currentAppInstallation;
+    if (!installation) {
+      throw new Error("Shopify did not return the current app installation.");
+    }
+
+    const activeSubscriptions = (installation.activeSubscriptions ?? [])
+      .filter((subscription) => subscription.status === "ACTIVE");
+    const activeOneTimePurchases = (installation.oneTimePurchases?.edges ?? [])
+      .map((edge) => edge.node)
+      .filter((purchase) => purchase?.status === "ACTIVE");
+
+    // Match the exact names configured in shopify.server.js when charges are
+    // created. Trial subscriptions remain ACTIVE and are therefore included.
+    if (activeSubscriptions.some((subscription) => subscription.name === PLAN_PRO)) {
+      currentPlan = "pro";
+    } else if (activeSubscriptions.some((subscription) => subscription.name === PLAN_BASIC)) {
+      currentPlan = "basic";
+    } else if (activeOneTimePurchases.some((purchase) => purchase.name === PLAN_FIRST)) {
+      currentPlan = "first";
+    }
+
+    // Keep the existing settings record in sync for other app areas, but never
+    // read it as the authority for the Billing page.
+    await prisma.shopSettings.upsert({
+      where: { shop: session.shop },
+      create: { shop: session.shop, currentPlan },
+      update: { currentPlan },
+    });
   } catch (error) {
-    console.error("Billing check error:", error);
+    billingError = true;
+    console.error("Live Shopify billing query failed:", error);
   }
 
-  await prisma.shopSettings.upsert({
-    where: { shop: session.shop },
-    create: { shop: session.shop, currentPlan: activePlan },
-    update: { currentPlan: activePlan },
-  });
-
-  return json({ currentPlan: activePlan });
+  return json({ currentPlan: billingError ? null : currentPlan, billingError });
 };
 
 export const action = async ({ request }) => {
@@ -48,24 +90,31 @@ export const action = async ({ request }) => {
       plans: [PLAN_FIRST, PLAN_BASIC, PLAN_PRO],
       isTest: false,
     });
-  } catch (e) {
-    // Ignore
+  } catch (error) {
+    console.error("Billing check before plan change failed:", error);
   }
 
+  const activeSubscriptions = (billingCheck?.appSubscriptions ?? [])
+    .filter((subscription) => subscription.status === "ACTIVE");
+  const activeOneTimePurchases = (billingCheck?.oneTimePurchases ?? [])
+    .filter((purchase) => purchase.status === "ACTIVE");
+
   if (plan === "first") {
-    if (billingCheck?.hasActivePayment && billingCheck?.appSubscriptions?.length > 0) {
+    const subscriptionToCancel = activeSubscriptions[0];
+    if (subscriptionToCancel) {
       await billing.cancel({
-        subscriptionId: billingCheck.appSubscriptions[0].id,
+        subscriptionId: subscriptionToCancel.id,
         isTest: false,
         prorate: true,
       });
     }
 
-    const hasFirst = billingCheck?.oneTimePurchases?.some(p => p.name === PLAN_FIRST);
+    const hasFirst = activeOneTimePurchases.some((purchase) => purchase.name === PLAN_FIRST);
     if (hasFirst) {
-      await prisma.shopSettings.update({
+      await prisma.shopSettings.upsert({
         where: { shop: session.shop },
-        data: { currentPlan: "first" },
+        create: { shop: session.shop, currentPlan: "first" },
+        update: { currentPlan: "first" },
       });
       return redirect("/app/billing");
     }
@@ -74,9 +123,9 @@ export const action = async ({ request }) => {
   let shopifyPlan = PLAN_FIRST;
   if (plan === "basic") shopifyPlan = PLAN_BASIC;
   if (plan === "pro") shopifyPlan = PLAN_PRO;
-  
+
   const shopName = session.shop.split(".")[0];
-  
+
   await billing.request({
     plan: shopifyPlan,
     isTest: false,
@@ -87,7 +136,7 @@ export const action = async ({ request }) => {
 };
 
 export default function BillingPage() {
-  const { currentPlan } = useLoaderData();
+  const { currentPlan, billingError } = useLoaderData();
   const submit = useSubmit();
   const nav = useNavigation();
 
@@ -104,11 +153,14 @@ export default function BillingPage() {
           <BlockStack gap="500">
             <Box paddingBlockEnd="400">
               <Text variant="headingLg" as="h1">
-                Current Plan: <Badge tone="success">{currentPlan === "none" ? "NONE" : currentPlan.toUpperCase()}</Badge>
+                Current Plan: <Badge tone={billingError ? "critical" : "success"}>{billingError ? "UNAVAILABLE" : currentPlan === "none" ? "NONE" : currentPlan.toUpperCase()}</Badge>
               </Text>
+              {billingError ? (
+                <Text as="p" tone="critical">We couldn't verify your plan with Shopify. Please reload the page to try again.</Text>
+              ) : null}
             </Box>
             <InlineGrid columns={{ xs: 1, sm: 3 }} gap="400">
-              
+
               <Card>
                 <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
                   <div style={{ flexGrow: 1 }}>
@@ -125,9 +177,9 @@ export default function BillingPage() {
                     </BlockStack>
                   </div>
                   <div style={{ marginTop: "24px" }}>
-                    <Button 
+                    <Button
                       fullWidth
-                      disabled={currentPlan === "first"} 
+                      disabled={billingError || currentPlan === "first"}
                       onClick={() => handleUpgrade("first")}
                       loading={isSubmitting && nav.formData?.get("plan") === "first"}
                     >
@@ -154,10 +206,10 @@ export default function BillingPage() {
                     </BlockStack>
                   </div>
                   <div style={{ marginTop: "24px" }}>
-                    <Button 
+                    <Button
                       fullWidth
-                      primary={currentPlan !== "basic"} 
-                      disabled={currentPlan === "basic"}
+                      primary={currentPlan !== "basic"}
+                      disabled={billingError || currentPlan === "basic"}
                       onClick={() => handleUpgrade("basic")}
                       loading={isSubmitting && nav.formData?.get("plan") === "basic"}
                     >
@@ -184,10 +236,10 @@ export default function BillingPage() {
                     </BlockStack>
                   </div>
                   <div style={{ marginTop: "24px" }}>
-                    <Button 
+                    <Button
                       fullWidth
-                      primary={currentPlan !== "pro"} 
-                      disabled={currentPlan === "pro"}
+                      primary={currentPlan !== "pro"}
+                      disabled={billingError || currentPlan === "pro"}
                       onClick={() => handleUpgrade("pro")}
                       loading={isSubmitting && nav.formData?.get("plan") === "pro"}
                     >
